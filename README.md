@@ -20,11 +20,23 @@ The script prints two tables:
 
    *Note: Deuterium production does not take into account the amount deducted from fusion reactors*
    
-2. **Build order:** a plan for the next `plan_steps` upgrades. It picks the
-   best upgrade, applies it to a copy of your empire, ranks again, and so on.
-   Choosing Astrophysics adds a new planet with no mines, and that planet's
-   build-up is planned with everything else. Steps in a row on the same planet
-   are grouped onto one line.
+2. **Build order:** a plan for the next `plan_steps` upgrades (50 by
+   default). It picks the best upgrade, applies it to a copy of your empire,
+   ranks again, and so on. Steps in a row on the same planet are grouped onto
+   one line.
+
+   New planets:
+   - If your Astrophysics level has a free planet slot (one slot every odd
+     level: `slots = ceil(astro / 2) + 1`), the plan colonizes it first, since
+     no research is needed.
+   - Otherwise, researching Astrophysics up to the next slot competes with the
+     other upgrades.
+   - Right after a colony is founded, its mines are built up for as long as
+     they are the best payback in your empire. This build-up is shown as one
+     step, with the payback of the whole build-up. After that, the colony's
+     mines are ranked level by level like any other planet's.
+
+   Columns:
    - **PAYBACK:** the payback of the step (for a grouped line, of its last
      and slowest step, shown with `≤`).
    - **SAVE:** how many days of your whole empire's production that line costs.
@@ -44,7 +56,7 @@ Both sides are converted to metal standard units (MSE) with your `trade_ratio`.
   on all planets.
 - **Astrophysics:** the research cost plus the cost of building a new colony's
   mines up to your current average levels, against the average production of
-  one of your planets.
+  one of your planets. Only used when every planet slot is taken.
 
 Energy is ignored: no energy cost and no reduced production from low energy.
 Mines are upgraded one level at a time, each charged at its own price.
@@ -66,7 +78,7 @@ All keys are documented at the top of `ogame.py`. The main ones:
 | `lf_plasma_cost_reduction` | Lifeform discount on Plasma Tech research, e.g. `0.1487` |
 | `mine_cost_reduction` | Mine cost discount, e.g. `0.03` (Mineral Research Centre) |
 | `planets` | Each planet's `name`, `pos`, `max_temp`, `mines` `[metal, crystal, deut]` |
-| `plan_steps` | Number of upgrades the build order plans |
+| `plan_steps` | Number of upgrades the build order plans (default 50) |
 | `new_planet` | Assumed `pos` and `max_temp` of new colonies |
 
 Enter lifeform values as the totals the game shows. They already include the

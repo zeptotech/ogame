@@ -286,10 +286,15 @@ def next_options(cfg):
     astro_to = astro + 1 if (astro + 1) % 2 == 1 else astro + 2
     n = len(cfg["planets"])
     avg_mines = [sum(p["mines"][i] for p in cfg["planets"]) / n for i in range(3)]
-    sec = roi_astro(astro + 1, astro_to, avg_mines, empire_hourly_mse(cfg), cfg)
-    # Only the research is paid here; the new planet's mines are planned as separate steps
-    cost = sum(to_mse(research_cost(124, lvl), trade_rate) for lvl in range(astro + 1, astro_to + 1))
-    options.append((sec, cost, ("astro", astro_to)))
+    if n < astro_planet_slots(astro):
+        # A slot is already free: colonizing needs no research, so do it right away.
+        # The new planet's mines are then ranked individually like any other upgrade.
+        return [(0, 0, ("colonize",))]
+    else:
+        sec = roi_astro(astro + 1, astro_to, avg_mines, empire_hourly_mse(cfg), cfg)
+        # Only the research is paid here; the new planet's mines are planned as separate steps
+        cost = sum(to_mse(research_cost(124, lvl), trade_rate) for lvl in range(astro + 1, astro_to + 1))
+        options.append((sec, cost, ("astro", astro_to)))
     return options
 
 def apply_action(cfg, action):
@@ -301,8 +306,9 @@ def apply_action(cfg, action):
         cfg["planets"][pi]["mines"] = tuple(mines)
     elif kind == "plasma":
         cfg["plasma_tech"] = action[1]
-    elif kind == "astro":
-        cfg["astro_tech"] = action[1]
+    elif kind in ("astro", "colonize"):
+        if kind == "astro":
+            cfg["astro_tech"] = action[1]
         new_planet = cfg.get("new_planet", {"pos": 8, "max_temp": 50})
         cfg["_new_count"] = cfg.get("_new_count", 0) + 1
         cfg["planets"].append({
@@ -324,6 +330,8 @@ def plan_build_order(cfg):
         save = cost / (empire_hourly_mse(state) * 24)
         if action[0] == "astro":
             label = f"Research: Astrophysics {state['astro_tech']} -> {action[1]} (colonize {len(state['planets']) + 1}th planet)"
+        elif action[0] == "colonize":
+            label = f"Colonize {len(state['planets']) + 1}th planet (free slot at Astrophysics {state['astro_tech']})"
         elif action[0] == "plasma":
             label = f"Research: Plasma Tech {action[1] - 1} -> {action[1]}"
         else:

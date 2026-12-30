@@ -265,7 +265,7 @@ def print_daily_production(cfg):
         print(f"{name:<12} {amount:>17,}")
     print(f"{'Total (MSE)':<12} {round(to_mse(daily, cfg['trade_ratio'])):>17,}")
 
-def next_options(cfg):
+def next_options(cfg, allow_colonize=True):
     """Every upgrade that can be done next: (payback_sec, cost_mse, action)."""
     trade_rate = cfg["trade_ratio"]
     options = []
@@ -288,8 +288,8 @@ def next_options(cfg):
     avg_mines = [sum(p["mines"][i] for p in cfg["planets"]) / n for i in range(3)]
     if n < astro_planet_slots(astro):
         # A slot is already free: colonizing needs no research, so do it right away.
-        # The new planet's mines are then ranked individually like any other upgrade.
-        return [(0, 0, ("colonize",))]
+        if allow_colonize:
+            return [(0, 0, ("colonize",))]
     else:
         sec = roi_astro(astro + 1, astro_to, avg_mines, empire_hourly_mse(cfg), cfg)
         # Only the research is paid here; the new planet's mines are planned as separate steps
@@ -321,10 +321,29 @@ def apply_action(cfg, action):
             "mine_cost_reduction": cfg["mine_cost_reduction"],
         })
 
+def build_up_new_planet(state, pi):
+    """Upgrade planet pi's mines for as long as they are the best payback in the
+    empire. Returns (start_mines, end_mines, cost_mse, payback_sec, save_days)."""
+    start = state["planets"][pi]["mines"]
+    prod_before = empire_hourly_mse(state)
+    total_cost = 0
+    while True:
+        sec, cost, action = min(next_options(state, allow_colonize=False), key=lambda o: o[0])
+        if action[0] != "mine" or action[1] != pi:
+            break
+        total_cost += cost
+        apply_action(state, action)
+    gain = empire_hourly_mse(state) - prod_before
+    payback = (total_cost * 3600) / gain if gain > 0 else 0
+    return start, state["planets"][pi]["mines"], total_cost, payback, total_cost / (prod_before * 24)
+
 def plan_build_order(cfg):
     state = copy.deepcopy(cfg)
     steps = []  # (step_no, action, payback_sec, save_days, label, planet_name)
-    for step in range(1, cfg.get("plan_steps", 150) + 1):
+    max_steps = cfg.get("plan_steps", 150)
+    step = 0
+    while step < max_steps:
+        step += 1
         sec, cost, action = min(next_options(state), key=lambda o: o[0])
         # Days of total empire production needed to pay for this step
         save = cost / (empire_hourly_mse(state) * 24)
@@ -339,6 +358,16 @@ def plan_build_order(cfg):
         planet_name = state["planets"][action[1]]["name"] if action[0] == "mine" else None
         steps.append((step, action, sec, save, label, planet_name))
         apply_action(state, action)
+
+        if action[0] in ("astro", "colonize") and step < max_steps:
+            # Building up the fresh planet counts as a single step
+            step += 1
+            pi = len(state["planets"]) - 1
+            start, end, _, payback, save = build_up_new_planet(state, pi)
+            parts = [f"{BUILDING_INFO[t]['name']} {a} -> {b}"
+                     for t, a, b in zip((1, 2, 3), start, end) if b > a]
+            label = f"{state['planets'][pi]['name']}: build up " + ", ".join(parts)
+            steps.append((step, ("buildup", pi), payback, save, label, None))
 
     # Group consecutive mine steps on the same planet into one line
     lines = []
@@ -357,8 +386,8 @@ def plan_build_order(cfg):
             lines.append({"planet": None, "label": label, "start": step, "end": step, "sec": sec, "save": save})
 
     print(f"BUILD ORDER (next {len(steps)} upgrades, best payback first)")
-    print(f"{'STEP':<9} {'UPGRADE':<80} {'PAYBACK':>12} {'SAVE':>11}")
-    print("-" * 116)
+    print(f"{'STEP':<9} {'UPGRADE':<92} {'PAYBACK':>12} {'SAVE':>11}")
+    print("-" * 128)
     for ln in lines:
         steps_txt = f"{ln['start']}" if ln["start"] == ln["end"] else f"{ln['start']}-{ln['end']}"
         if ln["planet"] is None:
@@ -369,7 +398,7 @@ def plan_build_order(cfg):
         payback = f"{ln['sec'] / 86400:.1f} days"
         if ln["start"] != ln["end"]:
             payback = "≤ " + payback
-        print(f"{steps_txt:<9} {text:<80} {payback:>12} {format(ln['save'], '.1f') + ' days':>11}")
+        print(f"{steps_txt:<9} {text:<92} {payback:>12} {format(ln['save'], '.1f') + ' days':>11}")
 
 if __name__ == "__main__":
     default_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "empire.json")

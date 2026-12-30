@@ -33,6 +33,6 @@
     {"name": "Deca",   "pos": 8, "max_temp": 49, "mines": [41, 35, 37], "crawlers": 994, "lf_planet_prod": [0.0, 0.0, 0.0]}
   ],
 
-  "plan_steps": 130,
+  "plan_steps": 50,
   "new_planet": {"pos": 8, "max_temp": 50}
 }

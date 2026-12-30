@@ -40,7 +40,7 @@ import sys
 #     lf_planet_prod        Optional planet LF building bonus [metal, crystal, deut]
 #     mine_cost_reduction   Optional per-planet override of the mine cost discount
 #   --- Build order planner (optional) ---
-#   plan_steps              How many single upgrades to plan ahead (default 150)
+#   plan_steps              How many upgrades to plan ahead (default 50)
 #   new_planet              Assumed {"pos", "max_temp"} of planets colonized after Astrophysics
 #   --- Server constants (optional, only for custom universes) ---
 #   miner_prod_bonus, miner_add_crawler, crawler_boost_per_unit, crawler_max_boost
@@ -56,7 +56,7 @@ DEFAULTS = {
     "lf_crawler_bonus": 0.0,
     "lf_plasma_cost_reduction": 0.0,
     "mine_cost_reduction": 0.0,
-    "plan_steps": 150,
+    "plan_steps": 50,
     "new_planet": {"pos": 8, "max_temp": 50},
     # Server constants
     "miner_prod_bonus": 0.25,
@@ -340,7 +340,7 @@ def build_up_new_planet(state, pi):
 def plan_build_order(cfg):
     state = copy.deepcopy(cfg)
     steps = []  # (step_no, action, payback_sec, save_days, label, planet_name)
-    max_steps = cfg.get("plan_steps", 150)
+    max_steps = cfg.get("plan_steps", 50)
     step = 0
     while step < max_steps:
         step += 1
